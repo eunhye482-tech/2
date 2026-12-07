@@ -4,6 +4,11 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const bookKey = book => book.name.toLowerCase();
 const wordKey = ([term,meaning]) => JSON.stringify([term.toLowerCase(),meaning]);
 const attemptKey = attempt => JSON.stringify([attempt.at,attempt.correct]);
+export function readLoginId(input) {
+  const id = input.replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g,'').trim();
+  const name = id.normalize('NFKC').replace(/\s+/g,'');
+  return /^[가-힣]{2,20}$/.test(name) ? {id:name,korean:true} : {id:id.toLowerCase(),korean:false};
+}
 const normalize = state => ({
   books: state?.books?.length ? state.books : emptyState().books,
   progress: state?.progress ?? {},
@@ -297,20 +302,33 @@ async function start() {
     }
   }
 
+  const loginId = byId('loginId');
+  let composingName = false;
+  loginId.addEventListener('compositionstart',() => { composingName = true; });
+  loginId.addEventListener('compositionend',() => { composingName = false; });
+  loginId.addEventListener('keydown',event => {
+    if (event.key === 'Enter' && (composingName || event.isComposing || event.keyCode === 229)) {
+      event.preventDefault();
+    }
+  });
   byId('classroomLogin').onsubmit = async event => {
     event.preventDefault();
+    if (composingName) return;
     const submit = event.currentTarget.querySelector('button');
-    const username = byId('loginId').value.trim().normalize('NFC').toLowerCase();
+    const {id:username,korean} = readLoginId(loginId.value);
     const password = byId('loginPassword').value;
     submit.disabled = true;
     loginMessage.textContent = '로그인 중이에요.';
     try {
       let email = username.includes('@') ? username : username + '@' + config.loginDomain;
-      if (/^[가-힣]{2,20}$/.test(username)) {
+      if (korean) {
         const {data,error} = await client.rpc('classroom_student_login',{student_alias:username});
-        if (error) throw error;
+        if (error) {
+          loginMessage.textContent = '이름을 확인하지 못했어요. 잠시 뒤 다시 시도하거나 영문 아이디로 로그인해 주세요.';
+          return;
+        }
         if (!data) {
-          loginMessage.textContent = '로그인할 수 없어요. 아이디와 비밀번호를 확인해 주세요.';
+          loginMessage.textContent = '등록된 이름을 찾지 못했어요. 이름의 철자를 확인하거나 영문 아이디로 로그인해 주세요.';
           return;
         }
         email = data;
