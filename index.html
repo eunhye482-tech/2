@@ -74,7 +74,7 @@ dialog::backdrop{background:#192e2970}
 <form id="classroomLogin" class="login-form">
 <label for="loginId">학생 이름·아이디 또는 선생님 이메일</label><input id="loginId" autocomplete="username" autocapitalize="none" required>
 <label for="loginPassword">비밀번호</label><input id="loginPassword" type="password" autocomplete="current-password" required>
-<button class="primary" type="submit">로그인</button>
+<button class="primary" type="submit" disabled>로그인</button>
 </form>
 <p id="loginMessage" role="status"></p>
 </section>
@@ -530,6 +530,6 @@ renderPassage();
 renderBooks();
 </script>
 <script src="classroom-config.js"></script>
-<script type="module" src="classroom.js"></script>
+<script type="module" src="classroom.js?v=name-login-2"></script>
 </body>
 </html>

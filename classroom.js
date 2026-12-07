@@ -362,6 +362,9 @@ async function start() {
     if (!document.hidden && activeSession) void sync(activeSession);
   },45000);
   client.auth.onAuthStateChange((event,session) => {
-    if (event === 'INITIAL_SESSION' || event === 'SIGNED_OUT') setTimeout(() => void showAccount(session),0);
+    if (event === 'INITIAL_SESSION' || event === 'SIGNED_OUT') setTimeout(() => {
+      byId('classroomLogin').querySelector('button').disabled = false;
+      void showAccount(session);
+    },0);
   });
 }
