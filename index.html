@@ -26,11 +26,11 @@ p{line-height:1.55}
 .hint,.meta,.meaning{color:var(--muted)}
 .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0 18px}
 select,input{border:1px solid #acb9ac;background:var(--white);border-radius:9px;padding:10px;min-height:44px;max-width:100%}
-.card{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);background:var(--white);border:1px solid var(--line);border-radius:16px;margin:0 0 14px;padding:clamp(15px,2.5vw,25px);gap:18px}
+.card{display:grid;grid-template-columns:minmax(0,1fr);background:var(--white);border:1px solid var(--line);border-radius:16px;margin:0 0 14px;padding:clamp(15px,2.5vw,25px);gap:12px}
 .reading{display:flex;gap:12px;align-items:flex-start}
 .number{flex:none;min-width:48px;background:var(--green);color:white;font-variant-numeric:tabular-nums}
 .sentence{font:clamp(1.16rem,2.3vw,1.5rem)/1.55 Georgia,serif;margin:0;overflow-wrap:anywhere}
-.words{display:flex;gap:7px;flex-wrap:wrap;align-content:start;border-left:1px solid var(--line);padding-left:18px}
+.words{display:flex;gap:7px;flex-wrap:wrap;align-content:start;border-top:1px solid var(--line);padding-top:12px}
 .word{text-align:left;background:var(--soft);border-color:transparent;line-height:1.3}
 .word strong,.word span{display:block}
 .word span{font-size:.83rem;margin-top:3px}
@@ -42,7 +42,6 @@ select,input{border:1px solid #acb9ac;background:var(--white);border-radius:9px;
 #status:empty{display:none}
 .saved-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:10px;overflow-wrap:anywhere}
 .saved-row .word{flex:1}
-@media(max-width:680px){.card{grid-template-columns:1fr;gap:12px}.words{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}}
 </style>
 </head>
 <body>
