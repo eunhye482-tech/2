@@ -47,7 +47,7 @@ select,input{border:1px solid #acb9ac;background:var(--white);border-radius:9px;
 <body>
 <header><div class="bar"><span class="brand">EBS 영어독해 · 4강</span><nav aria-label="학습 메뉴">
 <button id="studyTab" aria-pressed="true">문장 학습</button><button id="bookTab" aria-pressed="false">내 단어장</button>
-</nav></div></header>
+</nav><div class="actions"><label for="voice">영어 음성</label><select id="voice"></select></div></div></header>
 <main>
 <section id="study">
 <h1>문장 읽고 해석하기</h1>
@@ -105,15 +105,36 @@ function persist(nextBooks) {
   }
 }
 
-function englishVoice(voices) {
-  const english = voices.filter(voice => /^en(?:[-_]|$)/i.test(voice.lang));
+function englishVoices(speech) {
+  return speech.getVoices().filter(voice => /^en(?:[-_]|$)/i.test(voice.lang));
+}
+
+function preferredVoice(english) {
   const american = english.filter(voice => /^en[-_]us$/i.test(voice.lang));
   const natural = voice => /natural|neural|premium|enhanced|google us english/i.test(voice.name);
   return american.find(natural) ?? american.find(voice => voice.default) ?? american[0]
     ?? english.find(natural) ?? english.find(voice => voice.default) ?? english[0];
 }
 
-if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+const voiceSelect = byId('voice');
+const voiceKey = 'ebs-reading-english-voice';
+let voiceChoice = '';
+try { voiceChoice = localStorage.getItem(voiceKey) || ''; } catch {}
+
+function renderVoices() {
+  const voices = 'speechSynthesis' in window ? englishVoices(window.speechSynthesis) : [];
+  voiceSelect.replaceChildren(new Option(voices.length ? '자동 선택' : '영어 음성 없음', ''),
+    ...voices.map(voice => new Option(voice.name + ' (' + voice.lang + ')', voice.voiceURI)));
+  voiceSelect.value = voices.some(voice => voice.voiceURI === voiceChoice) ? voiceChoice : '';
+  voiceSelect.disabled = !voices.length;
+}
+
+voiceSelect.onchange = () => {
+  voiceChoice = voiceSelect.value;
+  try { localStorage.setItem(voiceKey, voiceChoice); } catch {}
+};
+if ('speechSynthesis' in window) window.speechSynthesis.addEventListener('voiceschanged', renderVoices);
+renderVoices();
 
 function speak(text) {
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
@@ -121,11 +142,17 @@ function speak(text) {
     return;
   }
   const speech = window.speechSynthesis;
-  speech.cancel();
+  const voices = englishVoices(speech);
+  const voice = voices.find(candidate => candidate.voiceURI === voiceChoice) ?? preferredVoice(voices);
+  if (!voice) {
+    renderVoices();
+    notify('영어 음성을 찾지 못했어요. 기기 설정에 영어 음성을 추가한 뒤 다시 열어 주세요.');
+    return;
+  }
+  if (speech.speaking || speech.pending) speech.cancel();
   utterance = new SpeechSynthesisUtterance(text);
-  const voice = englishVoice(speech.getVoices());
-  if (voice) utterance.voice = voice;
-  utterance.lang = voice?.lang || 'en-US';
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
   utterance.rate = 0.93;
   utterance.onerror = event => {
     if (!['interrupted','canceled'].includes(event.error)) {
