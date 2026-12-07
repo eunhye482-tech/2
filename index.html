@@ -106,6 +106,16 @@ function persist(nextBooks) {
   }
 }
 
+function englishVoice(voices) {
+  const english = voices.filter(voice => /^en(?:[-_]|$)/i.test(voice.lang));
+  const american = english.filter(voice => /^en[-_]us$/i.test(voice.lang));
+  const natural = voice => /natural|neural|premium|enhanced|google us english/i.test(voice.name);
+  return american.find(natural) ?? american.find(voice => voice.default) ?? american[0]
+    ?? english.find(natural) ?? english.find(voice => voice.default) ?? english[0];
+}
+
+if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+
 function speak(text) {
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
     notify('이 브라우저에서 음성 읽기를 지원하지 않아요.');
@@ -114,8 +124,10 @@ function speak(text) {
   const speech = window.speechSynthesis;
   speech.cancel();
   utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'en-US';
-  utterance.rate = 0.87;
+  const voice = englishVoice(speech.getVoices());
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang || 'en-US';
+  utterance.rate = 0.93;
   utterance.onerror = event => {
     if (!['interrupted','canceled'].includes(event.error)) {
       notify('영어 음성을 재생할 수 없어요. 기기의 음성 설정을 확인해 주세요.');
