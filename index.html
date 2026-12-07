@@ -189,8 +189,18 @@ function renderBooks() {
   }
   const rows = books[selectedBook].words.map((word,index) => {
     const row = element('div','saved-row');
-    const listen = wordButton(word);
-    listen.onclick = () => speak(word[0]);
+    const [english, korean] = word;
+    const listen = element('button','word');
+    const label = element('strong','',english);
+    label.lang = 'en';
+    listen.append(label);
+    let showingKorean = false;
+    listen.onclick = () => {
+      speak(english);
+      showingKorean = !showingKorean;
+      label.textContent = showingKorean ? korean : english;
+      label.lang = showingKorean ? 'ko' : 'en';
+    };
     const remove = element('button','','삭제');
     remove.setAttribute('aria-label',word[0] + ' 삭제');
     remove.onclick = () => {
@@ -208,6 +218,7 @@ function renderBooks() {
 }
 
 function showBooks(show) {
+  if (show) renderBooks();
   byId('study').hidden = show;
   byId('books').hidden = !show;
   byId('studyTab').setAttribute('aria-pressed',!show);
