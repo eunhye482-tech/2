@@ -70,6 +70,7 @@ async function start() {
   const deviceState = clone({books,progress});
   const url = new URL(config.url);
   const cloudKey = 'ebs-classroom:' + url.origin;
+  const studentTest = new URLSearchParams(location.search).get('student-test') === '1';
   let activeSession;
   let roster = [];
   let authVersion = 0;
@@ -79,7 +80,12 @@ async function start() {
   login.hidden = false;
   loginMessage.textContent = '수업 계정을 확인하는 중이에요.';
   const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
-  const client = createClient(url.origin,config.publishableKey);
+  const client = createClient(url.origin,config.publishableKey,studentTest ? {
+    auth:{persistSession:false,detectSessionInUrl:false,storageKey:'ebs-student-login-test'}
+  } : undefined);
+  if (studentTest) {
+    login.querySelector('h1').textContent = '학생 로그인 확인';
+  }
 
   function writeCache(session) {
     try {
@@ -335,7 +341,10 @@ async function start() {
       }
       const {data,error} = await client.auth.signInWithPassword({email,password});
       if (error) {
-        loginMessage.textContent = '로그인할 수 없어요. 아이디와 비밀번호를 확인해 주세요.';
+        const message = '로그인할 수 없어요. 아이디와 비밀번호를 확인해 주세요.';
+        const method = korean ? '이름을 확인했어요. ' : '';
+        const code = studentTest && error.code ? ' (' + error.code + ')' : '';
+        loginMessage.textContent = method + message + code;
         return;
       }
       byId('loginPassword').value = '';
