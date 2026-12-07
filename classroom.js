@@ -300,12 +300,22 @@ async function start() {
   byId('classroomLogin').onsubmit = async event => {
     event.preventDefault();
     const submit = event.currentTarget.querySelector('button');
-    const username = byId('loginId').value.trim().toLowerCase();
-    const email = username.includes('@') ? username : username + '@' + config.loginDomain;
+    const username = byId('loginId').value.trim().normalize('NFC').toLowerCase();
+    const password = byId('loginPassword').value;
     submit.disabled = true;
     loginMessage.textContent = '로그인 중이에요.';
     try {
-      const {data,error} = await client.auth.signInWithPassword({email,password:byId('loginPassword').value});
+      let email = username.includes('@') ? username : username + '@' + config.loginDomain;
+      if (/^[가-힣]{2,20}$/.test(username)) {
+        const {data,error} = await client.rpc('classroom_student_login',{student_alias:username});
+        if (error) throw error;
+        if (!data) {
+          loginMessage.textContent = '로그인할 수 없어요. 아이디와 비밀번호를 확인해 주세요.';
+          return;
+        }
+        email = data;
+      }
+      const {data,error} = await client.auth.signInWithPassword({email,password});
       if (error) {
         loginMessage.textContent = '로그인할 수 없어요. 아이디와 비밀번호를 확인해 주세요.';
         return;
