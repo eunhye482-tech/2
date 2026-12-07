@@ -1,2 +1,260 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>프로젝트 2</title></head><body><main><h1>프로젝트 2</h1><p>프로젝트를 준비 중입니다.</p></main></body></html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f4ee">
+<title>EBS 영어독해 4강 · 나만의 단어장</title>
+<style>
+:root{color-scheme:light;--paper:#f6f4ee;--white:#fffefa;--ink:#192e29;--muted:#53645c;--line:#dce1d7;--green:#245c48;--soft:#e7efe7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button,select{min-height:44px;touch-action:manipulation;cursor:pointer}
+button{border:1px solid var(--line);border-radius:10px;background:var(--white);padding:.5rem .8rem}
+:focus-visible{outline:3px solid #94601d;outline-offset:3px}
+[hidden]{display:none!important}
+header{border-bottom:1px solid var(--line);background:var(--white)}
+.bar,main{max-width:1160px;margin:auto;padding-inline:clamp(16px,4vw,48px)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;flex-wrap:wrap}
+.brand{font-weight:750}
+nav{display:flex;gap:8px}
+nav [aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}
+main{padding-block:clamp(26px,5vw,56px)}
+h1{font-size:clamp(1.8rem,4vw,2.85rem);margin:.25em 0;letter-spacing:-.05em}
+p{line-height:1.55}
+.hint,.meta,.meaning{color:var(--muted)}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0 18px}
+select,input{border:1px solid #acb9ac;background:var(--white);border-radius:9px;padding:10px;min-height:44px;max-width:100%}
+.card{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);background:var(--white);border:1px solid var(--line);border-radius:16px;margin:0 0 14px;padding:clamp(15px,2.5vw,25px);gap:18px}
+.reading{display:flex;gap:12px;align-items:flex-start}
+.number{flex:none;min-width:48px;background:var(--green);color:white;font-variant-numeric:tabular-nums}
+.sentence{font:clamp(1.16rem,2.3vw,1.5rem)/1.55 Georgia,serif;margin:0;overflow-wrap:anywhere}
+.words{display:flex;gap:7px;flex-wrap:wrap;align-content:start;border-left:1px solid var(--line);padding-left:18px}
+.word{text-align:left;background:var(--soft);border-color:transparent;line-height:1.3}
+.word strong,.word span{display:block}
+.word span{font-size:.83rem;margin-top:3px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#selection{position:sticky;bottom:0;background:var(--ink);color:white;margin-top:12px;padding:12px clamp(12px,3vw,24px) calc(12px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 -5px 24px #192e2926}
+#selection button{color:var(--ink)}
+#selected{overflow-wrap:anywhere}
+#status{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));right:12px;max-width:calc(100% - 24px);background:var(--green);color:white;border-radius:10px;padding:10px 14px;z-index:1;pointer-events:none}
+#status:empty{display:none}
+.saved-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:10px;overflow-wrap:anywhere}
+.saved-row .word{flex:1}
+@media(max-width:680px){.card{grid-template-columns:1fr;gap:12px}.words{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}}
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="brand">EBS 영어독해 · 4강</span><nav aria-label="학습 메뉴">
+<button id="studyTab" aria-pressed="true">문장 학습</button><button id="bookTab" aria-pressed="false">내 단어장</button>
+</nav></div></header>
+<main>
+<section id="study">
+<h1>문장 읽고 해석하기</h1>
+<p class="hint">문장 앞 번호를 누르면 전체 문장을, 단어나 표현을 누르면 그 부분만 읽어 줍니다.</p>
+<div class="toolbar"><label for="passage">지문</label><select id="passage"></select><span class="meta" id="count"></span></div>
+<div id="sentences"></div>
+<div id="selection" hidden><span id="selected"></span><div class="actions">
+<label for="destination">저장할 단어장</label><select id="destination"></select>
+<button id="save">단어장에 추가</button><button id="close" aria-label="단어 선택 닫기">닫기</button>
+</div></div>
+</section>
+<section id="books" hidden>
+<h1>내 단어장</h1>
+<p class="hint">저장한 단어는 이 기기의 현재 브라우저에서 다시 볼 수 있어요.</p>
+<div class="toolbar"><label for="book">단어장</label><select id="book"></select>
+<form class="actions" id="create"><input id="name" maxlength="30" placeholder="새 단어장 이름" aria-label="새 단어장 이름" required><button class="primary">만들기</button></form>
+</div>
+<div id="saved"></div>
+</section>
+<div id="status" role="status"></div>
+</main>
+<script>
+const passages = [{"title":"확률과 범주","sentences":[{"sentence":"In the probabilistic view, the typical exemplars or category members are recognized more quickly because they share more features with other category members.","words":[["probabilistic view","확률에 근거한 관점"],["typical exemplars","전형적인 사례"],["category members","범주 구성원"],["recognized","인식되는"],["share features","특징을 공유하다"]]},{"sentence":"In a sense, the typical category member is closer to the centre of the category.","words":[["in a sense","어떤 의미에서"],["closer to","~에 더 가까운"],["centre","중심"]]},{"sentence":"And a similar effect might be observed with the exceptional category members.","words":[["similar effect","비슷한 효과"],["observed","관찰되는"],["exceptional","예외적인"]]},{"sentence":"A very atypical member of a category (like bats as atypical mammals, or even as atypical birds if your category for “bird” is based on observable features) is really an outlier.","words":[["atypical","비전형적인"],["mammals","포유류"],["based on","~에 근거한"],["observable features","관찰 가능한 특징"],["outlier","범주에서 크게 벗어난 사례"]]},{"sentence":"It really is the case that the bat is a lousy member of the mammal category.","words":[["it is the case that","~인 것이 사실이다"],["lousy","형편없는"],["mammal category","포유류 범주"]]},{"sentence":"It looks like a bird, acts like a bird, and cannot see very well.","words":[["looks like","~처럼 보이다"],["acts like","~처럼 행동하다"],["see very well","아주 잘 보다"]]},{"sentence":"A probabilistic categorization system would assume that bats will be misclassified and will present people with some difficulty.","words":[["categorization system","분류 체계"],["assume","가정하다"],["misclassified","잘못 분류되는"],["present people with some difficulty","사람들에게 어려움을 주다"]]},{"sentence":"It is plausible that our own inability to classify them readily corresponds to the fact that bats are often feared.","words":[["plausible","그럴듯한"],["inability","~하지 못함"],["classify","분류하다"],["readily","쉽게"],["corresponds to","~와 관련되다"],["feared","두려움의 대상이 되는"]]},{"sentence":"Perhaps we fear bats because they do not fit into a simple, basic category very easily.","words":[["perhaps","아마도"],["fit into","~에 들어맞다"],["basic category","기본 범주"]]}]},{"title":"리더십과 공감","sentences":[{"sentence":"Central to the notion of brilliant leadership is the critical linkage between empathy and authenticity.","words":[["central to","~의 핵심인"],["notion","개념"],["brilliant leadership","뛰어난 리더십"],["critical linkage","결정적인 연결"],["empathy","공감"],["authenticity","진정성"]]},{"sentence":"While leaders may act on the premise that sensitivity to employee concerns is helpful in achieving organizational goals, brilliant leaders believe that empathy has value in its own right.","words":[["act on the premise","전제에 따라 행동하다"],["sensitivity","민감한 관심"],["employee concerns","직원의 고민"],["organizational goals","조직의 목표"],["in its own right","그 자체로"]]},{"sentence":"In this regard, empathy is less a means to an end (e.g., profiting) but rather is consistent with Kant’s notion of “Character,” which underscores truthfulness as a core element of virtue.","words":[["in this regard","이 점에서"],["means to an end","목적을 위한 수단"],["profiting","이익을 얻는 것"],["consistent with","~와 일치하는"],["underscores","강조하다"],["truthfulness","진실함"],["virtue","덕"]]},{"sentence":"From a stakeholder perspective, particularly employees, brilliant leaders would be seen as behaving in ways that reveal a genuineness of motives.","words":[["stakeholder perspective","이해관계자의 관점"],["particularly","특히"],["reveal","드러내다"],["genuineness of motives","동기의 진정성"]]},{"sentence":"Guided by the deontologically-based philosophical guidepost, “We should do our duty for no other reason than because it’s the right thing to do,” the brilliant leader’s empathetic conduct is derived less from strategic or tactical interests than it is from one’s personal sense of integrity.","words":[["deontologically-based","의무론에 근거한"],["philosophical guidepost","철학적 지침"],["duty","의무"],["empathetic conduct","공감하는 행동"],["derived from","~에서 비롯되다"],["tactical","전술적인"],["integrity","도덕적 온전함"]]},{"sentence":"That, then, is a defining feature of authenticity: it frames empathy as values-driven rather than outcome-driven.","words":[["defining feature","핵심 특징"],["frames","~로 규정하다"],["values-driven","가치 중심의"],["outcome-driven","결과 중심의"]]}]},{"title":"언어와 감정","sentences":[{"sentence":"Language is socially constructed; over time our cultural collectives agreed upon various abstract symbols and sounds to represent objects, people, places, and experiences.","words":[["socially constructed","사회적으로 구성된"],["cultural collectives","문화 집단"],["agreed upon","~에 합의했다"],["abstract symbols","추상적 기호"],["represent","나타내다"]]},{"sentence":"Conversely, basic emotions are biologically constructed; over time evolution repeatedly crafted responses to important life situations — which we later associated with symbols, words, and phrases.","words":[["conversely","반대로"],["biologically constructed","생물학적으로 형성된"],["evolution","진화"],["crafted","형성했다"],["associated with","~와 연관 지었다"]]},{"sentence":"The presence of a unique emotion word in one culture does not imply the presence of unique circuitry or unique phenomenology for a special emotion found only in that culture.","words":[["presence","존재"],["unique","고유한"],["imply","의미하다"],["circuitry","신경 회로"],["phenomenology","주관적 경험 양상"]]},{"sentence":"Similarly, the absence of a specific basic emotion word in one culture does not imply the absence of analogous basic emotion circuitry.","words":[["similarly","마찬가지로"],["absence","부재"],["specific","특정한"],["analogous","유사한"]]},{"sentence":"Emotions and language are parallel processes that can inform and provide context about one another, but ultimately cannot guarantee the existence of one another.","words":[["parallel processes","병행하는 과정"],["provide context","맥락을 제공하다"],["ultimately","궁극적으로"],["guarantee","보장하다"],["existence","존재"]]},{"sentence":"An example of this is in Robert Levy’s pioneering work in Tahiti, where he found that Tahitians had no words for “grief” and “sadness.”","words":[["pioneering work","선구적 연구"],["Tahitians","타히티 사람들"],["grief","비탄"],["sadness","슬픔"]]},{"sentence":"Nevertheless, they experienced a “sick, strange” feeling when processing the loss of a loved one.","words":[["nevertheless","그럼에도"],["processing","마음속에서 소화하는"],["loss","상실"],["a loved one","사랑하는 사람"]]}]},{"title":"환경을 위한 생활 변화","sentences":[{"sentence":"There are some pretty big lifestyle changes you can choose to make if you want to help the planet.","words":[["lifestyle changes","생활 방식의 변화"],["choose to","~하기로 선택하다"],["planet","지구"]]},{"sentence":"For instance, you could follow a plant-based diet, or you could pledge to go zero-waste.","words":[["for instance","예를 들어"],["plant-based diet","식물성 식품 위주 식단"],["pledge","공식적으로 약속하다"],["go zero-waste","쓰레기 배출을 없애는 생활을 시작하다"]]},{"sentence":"If you’re surrounded by people who are making these drastic changes, you might feel pressured into following suit: you might feel that if you don’t make these changes, your efforts to save the planet are inadequate.","words":[["surrounded by","~에 둘러싸인"],["drastic","급격한"],["feel pressured","압박을 느끼다"],["following suit","남을 따라 하는 것"],["efforts","노력"],["inadequate","불충분한"]]},{"sentence":"Despite what you might hear, a plant-based diet or zero-waste living is not necessarily an all-or-nothing venture.","words":[["despite","~에도 불구하고"],["not necessarily","반드시 ~인 것은 아닌"],["all-or-nothing","전부 아니면 전무인"],["venture","시도"]]},{"sentence":"Reducing your meat and dairy intake a little is better than not doing so at all; buying fruit, veg and grains loose when you can is better than always buying them wrapped in plastic.","words":[["dairy intake","유제품 섭취량"],["grains","곡물"],["loose","포장 없이"],["wrapped in plastic","비닐에 포장된"]]},{"sentence":"The fact is, you don’t have to follow a vegan or a zero-waste lifestyle perfectly to make a difference.","words":[["vegan","완전 채식의"],["lifestyle","생활 방식"],["perfectly","완벽하게"],["make a difference","실질적인 변화를 만들다"]]},{"sentence":"Making little changes where you can and how you can is what truly counts.","words":[["where you can","할 수 있는 곳에서"],["truly counts","정말로 중요하다"]]}]},{"title":"한계 효용과 스포츠","sentences":[{"sentence":"When income rises, so will the quantity demanded.","words":[["income","소득"],["rises","오르다"],["quantity demanded","수요량"]]},{"sentence":"When income falls, so will demand.","words":[["falls","떨어지다"],["demand","수요"],["so will demand","수요도 그럴 것이다"]]},{"sentence":"However, if your income doubles, you would not always buy twice as much of a particular good or service.","words":[["doubles","두 배가 되다"],["twice as much","두 배만큼"],["particular good","특정 재화"]]},{"sentence":"For example, there are only so many tubs of ice cream you would want to eat, no matter how wealthy you are.","words":[["only so many","일정량만"],["tubs","통"],["no matter how","아무리 ~하더라도"],["wealthy","부유한"]]},{"sentence":"This is an example of “marginal utility.”","words":[["example","예시"],["marginal utility","한계 효용"]]},{"sentence":"Marginal utility is the concept that each unit of a good or service is a little less useful to you than the first.","words":[["concept","개념"],["unit","단위"],["less useful","덜 유용한"]]},{"sentence":"At some point, you will not want it anymore, and the marginal utility drops to zero.","words":[["at some point","어느 시점에"],["anymore","더 이상"],["drops to zero","0으로 떨어지다"]]},{"sentence":"We can see that professional team sports contradict this assumption.","words":[["professional team sports","프로 팀 스포츠"],["contradict","~에 어긋나다"],["assumption","가정"]]},{"sentence":"Fans (consumers) often want more games to watch.","words":[["fans","팬들"],["consumers","소비자들"],["games","경기"]]},{"sentence":"We have seen this example play out in recent years in relation to the number of sport matches on live television increasing and through the advents of new competitions or formats of the game (e.g., Twenty20 cricket) or expansions of league reforms to fit in additional fixtures (e.g., UEFA Champions League reforms for 2024).","words":[["play out","실제로 나타나다"],["in relation to","~와 관련하여"],["live television","TV 생중계"],["advents","출현"],["formats","방식"],["expansions","확대"],["league reforms","리그 개편"],["fit in","일정에 넣다"],["fixtures","예정된 경기"]]}]},{"title":"슬로 패션","sentences":[{"sentence":"Among the attempts to resist fast fashion are consumer movements to make more informed, ethical decisions as they purchase, use, and repair their clothing.","words":[["attempts","시도"],["resist","저항하다"],["informed","충분한 정보를 바탕으로 한"],["ethical","윤리적인"],["purchase","구매하다"],["repair","수선하다"]]},{"sentence":"The “slow fashion” movement, for example, encourages buying fewer clothes of higher quality and wearing them longer, purchasing clothes produced (or at least sold) locally, and thinking critically about the labor and environmental conditions surrounding their production and distribution.","words":[["encourages","권장하다"],["higher quality","더 높은 품질"],["locally","지역에서"],["critically","비판적으로"],["labor","노동"],["distribution","유통"]]},{"sentence":"Some consumers have become more active in producing (sewing or knitting) and repairing their own clothing.","words":[["consumers","소비자들"],["sewing","바느질"],["knitting","뜨개질"],["repairing","수선하는 것"]]},{"sentence":"The design historian Fiona Hackney refers to the “quiet activism” of everyday making.","words":[["design historian","디자인 역사학자"],["refers to","~을 언급하다"],["quiet activism","조용한 실천 운동"]]},{"sentence":"She argues for “the emergence of a new, historically conscious, socially engaged amateur practice.”","words":[["argues for","~을 주장하다"],["emergence","등장"],["historically conscious","역사 의식이 있는"],["socially engaged","사회에 참여하는"],["amateur practice","비전문가의 실천"]]},{"sentence":"This practice represents a return to the intimate connection of production (making) with consumption (use, wear) before the industrialization of fibers, textiles, and apparel.","words":[["intimate connection","긴밀한 관계"],["production","생산"],["consumption","소비"],["industrialization","산업화"],["fibers","섬유"],["textiles","직물"],["apparel","의류"]]},{"sentence":"Industrialization changed the production-consumption dynamic in at least two ways: Factory-made, store-bought clothes were more detached from consumer-made ones, and they also tended to be less expensive.","words":[["dynamic","상호관계"],["factory-made","공장에서 만든"],["store-bought","가게에서 산"],["detached from","~와 분리된"],["tended to","~하는 경향이 있었다"]]},{"sentence":"Prior to industrialization, only wealthy people could afford a closet of many garments.","words":[["prior to","~에 앞서"],["wealthy","부유한"],["afford","~을 살 여유가 있다"],["garments","의복"]]},{"sentence":"Among working-class people, formal clothes were often prized possessions that were included in wills.","words":[["working-class","노동 계층의"],["formal clothes","정장"],["prized possessions","소중한 소유물"],["wills","유언장"]]}]},{"title":"의미와 의도","sentences":[{"sentence":"Grice, a British philosopher of language, proposed that, in addition to communicative meaning, there is another kind of meaning, which he referred to as natural meaning, characterized by ‘things’ that have meaning regardless of whether there is any communicative intention on anyone’s part.","words":[["philosopher","철학자"],["proposed","제안했다"],["in addition to","~에 더하여"],["communicative meaning","의사소통적 의미"],["natural meaning","자연적 의미"],["characterized by","~을 특징으로 하는"],["regardless of whether","~인지에 상관없이"],["intention","의도"],["on anyone’s part","어느 사람에게든"]]},{"sentence":"For example, I have learned that dynamite means danger.","words":[["for example","예를 들어"],["dynamite","다이너마이트"],["means danger","위험을 의미하다"]]},{"sentence":"Thus, if I find a box of dynamite in my garage, dynamite is/means danger to me and I am going to be frightened.","words":[["thus","따라서"],["garage","차고"],["be frightened","겁을 먹다"]]},{"sentence":"To recognize the danger, it is not necessary for me to recognize that someone intentionally placed the dynamite there with the intention of getting me to recognize that dynamite is dangerous; that is, it is not necessary that I recognize any communicative intention behind the box being there to recognize danger.","words":[["recognize","알아차리다"],["necessary","필요한"],["intentionally","의도적으로"],["with the intention of","~하려는 의도로"],["that is","즉"]]},{"sentence":"And, further, even if the dynamite had been put there with the intention of getting me to recognize I was in danger, it would not be necessary for me to recognize that in order to feel in danger.","words":[["further","더 나아가"],["even if","설령 ~하더라도"],["in order to","~하기 위해"],["in danger","위험에 처한"]]},{"sentence":"Simply put, the word ‘dynamite’ on a box means danger whether or not anyone intended to have me recognize that meaning.","words":[["simply put","간단히 말하면"],["whether or not","~이든 아니든"],["intended","의도했다"],["recognize","알아차리다"]]}]},{"title":"과학 기술과 인간 복지","sentences":[{"sentence":"Scientific progress is measured not only by an increase in understanding but by an increase in control over nature and redirection of nature’s course.","words":[["scientific progress","과학의 진보"],["measured","측정되는"],["control over nature","자연에 대한 통제"],["redirection","방향 전환"],["course","진행 방향"]]},{"sentence":"“The contemplative ideal of scientific investigations for their own sake has been replaced in modern times,” Wieland comments, “by the practical ideal of scientific research in the service of humanity.”","words":[["contemplative ideal","사색적 이상"],["investigations","탐구"],["for their own sake","그 자체를 위해"],["replaced","대체된"],["practical ideal","실용적 이상"],["in the service of humanity","인류에 기여하는"]]},{"sentence":"The natural course of things once presented and still presents threats to human welfare: people went and still go hungry, die in infancy and early adulthood, and face natural disasters.","words":[["natural course of things","일이 자연스럽게 진행되는 과정"],["threats","위협"],["human welfare","인간의 복지"],["go hungry","굶주리다"],["infancy","영아기"],["adulthood","성인기"]]},{"sentence":"But not all control and redirection add to human welfare.","words":[["control","통제"],["redirection","방향 전환"],["add to","~을 증진하다"],["human welfare","인간의 복지"]]},{"sentence":"Medical technology, based on science, has lengthened the number of years human beings suffer from chronic diseases, condemning them to lonely, bedridden existences.","words":[["lengthened","늘렸다"],["suffer from","~으로 고통받다"],["chronic diseases","만성 질환"],["condemning","~에 처하게 하는"],["bedridden","병상에 누워 지내는"]]},{"sentence":"End-of-life treatments, which prove medical innovation and competence, can sustain life, but not living.","words":[["end-of-life treatments","임종기 치료"],["innovation","혁신"],["competence","역량"],["sustain","유지하다"]]},{"sentence":"The illustrious medical journal The Lancet reports frequently on the “sea of suffering” in aging populations.","words":[["illustrious","저명한"],["medical journal","의학 학술지"],["suffering","고통"],["aging populations","고령화하는 인구 집단"]]}]},{"title":"동물의 행동과 복지","sentences":[{"sentence":"In the process of discovering what animals want to do, a knowledge of the natural or normal behavioural repertoire of a species is a vital step in understanding what is good for their welfare.","words":[["in the process of","~하는 과정에서"],["behavioural repertoire","행동의 범위"],["species","종"],["vital","매우 중요한"],["welfare","복지"]]},{"sentence":"It draws our attention to the differences between wild and captive members of that species and therefore makes us aware of the possible behaviours that the captive ones might want to do.","words":[["draws our attention to","~에 주목하게 하다"],["wild","야생의"],["captive","사육되는"],["aware of","~을 인식하는"]]},{"sentence":"It does not say that they will necessarily want to do them just because they are natural but it provides obvious candidates to be tested.","words":[["necessarily","반드시"],["just because","단지 ~라는 이유로"],["candidates","검증할 후보"]]},{"sentence":"The fact that the jungle fowl ancestors of our domestic chickens always roost in trees at night, for example, highlights the possible importance of roosting to modern breeds.","words":[["jungle fowl","야생 닭"],["ancestors","조상"],["domestic","가축화된"],["roost","횃대나 나무에서 자다"],["highlights","부각하다"],["breeds","품종"]]},{"sentence":"It does not tell us that all modern chickens still definitely want to roost, but it provides a very plausible hypothesis that this might be important to them.","words":[["definitely","분명히"],["plausible","그럴듯한"],["hypothesis","가설"]]},{"sentence":"Such a hypothesis can then be tested by investigating whether modern chickens still want to roost (they do).","words":[["hypothesis","가설"],["tested","검증되는"],["investigating whether","~인지 조사하는 것"]]}]},{"title":"선거 제도","sentences":[{"sentence":"Inevitably, the world of electoral systems is crowded and complex and becoming more so all the time: one country’s electoral system is never the same as another’s (although in some cases the differences are quite small).","words":[["inevitably","필연적으로"],["electoral systems","선거 제도"],["crowded","여러 제도로 가득한"],["complex","복잡한"]]},{"sentence":"Given the range of variations among the different electoral systems, this makes life quite difficult for the analyst seeking to produce an acceptable typology.","words":[["given","~을 고려하면"],["range of variations","다양한 차이"],["analyst","분석가"],["acceptable","받아들일 만한"],["typology","유형 분류 체계"]]},{"sentence":"One option might be to simply base a classification of the systems in terms of their outputs, that is, with reference to the process of translating votes into seats where one distinguishes between those systems which have ‘proportional’ outcomes and those with ‘non-proportional’ outcomes.","words":[["classification","분류"],["in terms of","~을 기준으로"],["outputs","산출 결과"],["with reference to","~을 참고로"],["translating votes into seats","득표를 의석으로 전환하는 것"],["distinguishes between","~을 구분하다"],["proportional outcomes","비례적인 결과"]]},{"sentence":"The essence of proportional systems is to ensure that the number of seats each party wins reflects as closely as possible the number of votes it has received.","words":[["essence","본질"],["ensure","확실히 하다"],["seats","의석"],["reflects","반영하다"],["as closely as possible","가능한 한 가깝게"]]},{"sentence":"In non-proportional systems, by contrast, greater importance is attached to ensuring that one party has a clear majority of seats over its competitors, thereby (hopefully) increasing the prospect of a strong and stable government.","words":[["non-proportional systems","비례적이지 않은 제도"],["by contrast","대조적으로"],["clear majority","확실한 과반수"],["competitors","경쟁자"],["thereby","그렇게 함으로써"],["prospect","가능성"],["stable government","안정적인 정부"]]}]},{"title":"멜로디와 음높이","sentences":[{"sentence":"Melodies are defined not by the absolute value of each pitch, but by the pattern or relation of successive pitches across time; most people have no trouble recognizing a melody that is played in a higher or lower key than they’ve heard it in before.","words":[["absolute value","절댓값"],["pitch","음높이"],["successive pitches","연속되는 음높이"],["have no trouble","어려움 없이 ~하다"],["recognizing","알아보는 것"],["key","조성"]]},{"sentence":"In fact, many melodies do not have a “correct” starting pitch; they just float freely in space, starting anywhere.","words":[["in fact","사실"],["starting pitch","시작 음높이"],["float freely","자유롭게 떠다니다"]]},{"sentence":"“Happy Birthday” is an example of this.","words":[["example","사례"],["Happy Birthday","생일 축하 노래"]]},{"sentence":"One way to think about a melody, then, is as an abstract prototype that is derived from specific combinations of key, tempo, instrumentation, and so on.","words":[["abstract prototype","추상적 원형"],["derived from","~에서 얻어진"],["specific combinations","구체적인 조합"],["tempo","빠르기"],["instrumentation","악기 편성"]]},{"sentence":"A cognitive psychologist would say that a melody is an auditory object that maintains its identity in spite of transformations, just as a chair maintains its identity when you move it to the other room, turn it upside down, or paint it red.","words":[["cognitive psychologist","인지 심리학자"],["auditory object","청각적 대상"],["maintains its identity","동일성을 유지하다"],["in spite of","~에도 불구하고"],["transformations","변형"],["upside down","거꾸로"]]},{"sentence":"So, for example, if you hear a song played louder than you are accustomed to, you still identify it as the same song.","words":[["accustomed to","~에 익숙한"],["identify as","~로 알아보다"],["louder","더 크게"]]},{"sentence":"The same holds for changes in the absolute pitch values of the song, which can be changed so long as the relative distances between them remain the same.","words":[["the same holds for","~에도 같은 것이 적용된다"],["absolute pitch values","절대적인 음높이 값"],["so long as","~하는 한"],["relative distances","상대적인 간격"]]}]},{"title":"독자가 참여하는 저널리즘","sentences":[{"sentence":"The Dutch news site De Correspondent was born with the idea of incorporating active readers from the start.","words":[["incorporating","참여시키는 것"],["active readers","적극적인 독자"],["from the start","처음부터"]]},{"sentence":"Jay Rosen, the NYU professor who became an adviser to the organisation, explained how the journalists were expected to have a radically different relationship with the reader than in traditional media.","words":[["adviser","자문위원"],["organisation","조직"],["journalists","기자들"],["were expected to","~하리라 기대되었다"],["radically","근본적으로"],["traditional media","전통 매체"]]},{"sentence":"‘Expectations are that writers will continuously share what they are working on with the people who follow them and read their stuff.","words":[["expectations","기대"],["continuously","지속적으로"],["share","공유하다"],["stuff","글이나 작업물"]]},{"sentence":"They will pose questions and post call-outs as they launch new projects: what they want to find out, the expertise they are going to need to do this right, any sort of help they want from readers.","words":[["pose questions","질문을 던지다"],["call-outs","공개 협조 요청"],["launch","시작하다"],["find out","알아내다"],["expertise","전문 지식"]]},{"sentence":"Sometimes readers are the project.","words":[["readers","독자들"],["project","프로젝트"]]},{"sentence":"Writers also manage the discussion threads — which are not called comments but contributions — in order to highlight the best additions and pull useful material into the next version of an ongoing story.’","words":[["manage","관리하다"],["discussion threads","이어지는 토론 글"],["contributions","보탬이 되는 글"],["highlight","두드러지게 보여 주다"],["additions","추가로 보탠 내용"],["ongoing story","계속 취재 중인 기사"]]},{"sentence":"Some of these crowdsourcing techniques have been used by journalists on more mainstream papers, notably David Fahrenthold of the Washington Post.","words":[["crowdsourcing techniques","대중의 도움을 모으는 기법"],["mainstream papers","주류 신문"],["notably","특히"]]}]}];
+
+const byId = id => document.getElementById(id);
+const storageKey = 'ebs-reading-vocabulary-v1';
+let books = [{name:'기본 단어장', words:[]}];
+let selectedBook = 0;
+let selectedWord;
+let lastWordButton;
+let utterance;
+let noticeTimer;
+
+function notify(message) {
+  byId('status').textContent = message;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { byId('status').textContent = ''; }, 3500);
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (Array.isArray(saved) && saved.length) books = saved;
+} catch {
+  notify('이 브라우저에서 저장한 단어장을 불러오지 못했어요.');
+}
+
+function persist(nextBooks) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(nextBooks));
+    books = nextBooks;
+    return true;
+  } catch {
+    notify('저장할 수 없어요. 브라우저의 저장 공간 설정을 확인해 주세요.');
+    return false;
+  }
+}
+
+function speak(text) {
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+    notify('이 브라우저에서 음성 읽기를 지원하지 않아요.');
+    return;
+  }
+  const speech = window.speechSynthesis;
+  speech.cancel();
+  utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'en-US';
+  utterance.rate = 0.87;
+  utterance.onerror = event => {
+    if (!['interrupted','canceled'].includes(event.error)) {
+      notify('영어 음성을 재생할 수 없어요. 기기의 음성 설정을 확인해 주세요.');
+    }
+  };
+  speech.speak(utterance);
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function wordButton([english, korean]) {
+  const button = element('button', 'word');
+  const spelling = element('strong', '', english);
+  spelling.lang = 'en';
+  button.append(spelling, element('span', 'meaning', korean));
+  return button;
+}
+
+function renderPassage() {
+  const {sentences} = passages[Number(byId('passage').value)];
+  byId('count').textContent = sentences.length + '문장';
+  byId('selection').hidden = true;
+  selectedWord = undefined;
+  byId('sentences').replaceChildren(...sentences.map(({sentence,words}, index) => {
+    const card = element('article','card');
+    const reading = element('div','reading');
+    const number = element('button','number',String(index + 1).padStart(2,'0'));
+    number.setAttribute('aria-label', (index + 1) + '번 문장 듣기');
+    number.onclick = () => speak(sentence);
+    const line = element('p','sentence',sentence);
+    line.lang = 'en';
+    reading.append(number,line);
+    const vocabulary = element('div','words');
+    for (const word of words) {
+      const button = wordButton(word);
+      button.onclick = () => {
+        speak(word[0]);
+        selectedWord = word;
+        lastWordButton = button;
+        byId('selected').textContent = word.join(' · ');
+        byId('selection').hidden = false;
+      };
+      vocabulary.append(button);
+    }
+    card.append(reading,vocabulary);
+    return card;
+  }));
+}
+
+function renderBooks() {
+  for (const id of ['book','destination']) {
+    const select = byId(id);
+    select.replaceChildren(...books.map(({name},i) => new Option(name, i)));
+    select.value = selectedBook;
+  }
+  const rows = books[selectedBook].words.map((word,index) => {
+    const row = element('div','saved-row');
+    const listen = wordButton(word);
+    listen.onclick = () => speak(word[0]);
+    const remove = element('button','','삭제');
+    remove.setAttribute('aria-label',word[0] + ' 삭제');
+    remove.onclick = () => {
+      const next = books.map((book,i) => i === selectedBook ?
+        {...book,words:book.words.filter((_,j) => j !== index)} : book);
+      if (persist(next)) {
+        renderBooks();
+        notify('단어를 삭제했어요.');
+      }
+    };
+    row.append(listen,remove);
+    return row;
+  });
+  byId('saved').replaceChildren(...(rows.length ? rows : [element('p','hint','아직 저장한 단어가 없어요.')]));
+}
+
+function showBooks(show) {
+  byId('study').hidden = show;
+  byId('books').hidden = !show;
+  byId('studyTab').setAttribute('aria-pressed',!show);
+  byId('bookTab').setAttribute('aria-pressed',show);
+  window.scrollTo(0,0);
+}
+
+byId('studyTab').onclick = () => showBooks(false);
+byId('bookTab').onclick = () => showBooks(true);
+byId('close').onclick = () => {
+  byId('selection').hidden = true;
+  lastWordButton?.focus();
+};
+byId('save').onclick = () => {
+  if (!selectedWord) return;
+  const [english,korean] = selectedWord;
+  const containsWord = books[selectedBook].words.some(([term,meaning]) =>
+    term.toLowerCase() === english.toLowerCase() && meaning === korean);
+  if (containsWord) {
+    notify('이미 이 단어장에 있어요.');
+    return;
+  }
+  const next = books.map((book,i) => i === selectedBook ?
+    {...book,words:[...book.words,selectedWord]} : book);
+  if (persist(next)) {
+    renderBooks();
+    notify(books[selectedBook].name + '에 저장했어요.');
+  }
+};
+
+byId('create').onsubmit = event => {
+  event.preventDefault();
+  const name = byId('name').value.trim();
+  if (!name) return;
+  if (books.some(book => book.name.toLowerCase() === name.toLowerCase())) {
+    notify('같은 이름의 단어장이 있어요.');
+    return;
+  }
+  if (persist([...books,{name,words:[]}])) {
+    selectedBook = books.length - 1;
+    event.target.reset();
+    renderBooks();
+    notify('새 단어장을 만들었어요.');
+  }
+};
+
+for (const id of ['book','destination']) {
+  byId(id).onchange = event => {
+    selectedBook = Number(event.target.value);
+    renderBooks();
+    byId(id).focus();
+  };
+}
+
+byId('passage').append(...passages.map(({title}, i) => new Option((i+1) + '번 · ' + title,i)));
+byId('passage').onchange = renderPassage;
+renderPassage();
+renderBooks();
+</script>
+</body>
+</html>
