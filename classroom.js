@@ -216,7 +216,7 @@ async function start() {
   function showStudentReport() {
     const student = roster[Number(byId('studentList').value)];
     const details = byId('teacherDetails');
-    details.replaceChildren();
+    replaceContent(details);
     if (!student) return;
     const rows = [];
     const tally = {done:0,total:0,seconds:0,attempts:[]};
@@ -229,11 +229,11 @@ async function start() {
       tally.done += done;
       tally.total += sentences.length;
       tally.seconds += seconds;
-      if (attempts.length) tally.attempts.push(attempts.at(-1));
+      if (attempts.length) tally.attempts.push(attempts[attempts.length - 1]);
       const row = element('tr');
       row.append(element('th','',passageLabel(index)),
         ...[done + '/' + sentences.length,formatTime(seconds),formatScore(attempts[0]),
-          formatScore(attempts.at(-1)),String(attempts.length)].map(value => element('td','',value)));
+          formatScore(attempts[attempts.length - 1]),String(attempts.length)].map(value => element('td','',value)));
       rows.push(row);
     });
     const skills = tally.attempts.length ? skillNames.map((skill,index) => {
@@ -266,7 +266,7 @@ async function start() {
     }
     const selected = byId('studentList').value;
     roster = data ?? [];
-    byId('studentList').replaceChildren(...roster.map(({display_name},index) => new Option(display_name,index)));
+    replaceContent(byId('studentList'),...roster.map(({display_name},index) => new Option(display_name,index)));
     if (roster[Number(selected)]) byId('studentList').value = selected;
     byId('rosterMessage').textContent = roster.length ? '반 학생 ' + roster.length + '명' : '이 반에 등록된 학생이 없어요.';
     showStudentReport();
@@ -282,8 +282,8 @@ async function start() {
     nav.hidden = true;
     teacherTab.hidden = true;
     byId('teacherPanel').hidden = true;
-    byId('teacherDetails').replaceChildren();
-    byId('studentList').replaceChildren();
+    replaceContent(byId('teacherDetails'));
+    replaceContent(byId('studentList'));
     roster = [];
     login.hidden = false;
     accountActions.hidden = true;

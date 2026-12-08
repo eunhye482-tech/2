@@ -40,6 +40,7 @@ select,input{border:1px solid #acb9ac;background:var(--white);border-radius:9px;
 #selected{overflow-wrap:anywhere}
 #status{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));right:12px;max-width:calc(100% - 24px);background:var(--green);color:white;border-radius:10px;padding:10px 14px;z-index:1;pointer-events:none}
 #status:empty{display:none}
+#audioPlayer{position:fixed;right:12px;bottom:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:300px;max-width:calc(100% - 24px);z-index:2}
 .saved-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:10px;overflow-wrap:anywhere}
 .saved-row .word{flex:1}
 .mark{justify-self:start}
@@ -129,6 +130,7 @@ dialog::backdrop{background:#192e2970}
 </div>
 </section>
 <div id="status" role="status"></div>
+<audio id="audioPlayer" preload="none" controls aria-label="영어 음성 재생" hidden></audio>
 </main>
 <script src="lesson-05.js"></script>
 <script>
@@ -171,7 +173,7 @@ function persist(nextBooks) {
   }
 }
 
-const player = new Audio();
+const player = byId('audioPlayer');
 let playbackRequest = 0;
 
 const lessons = [
@@ -204,12 +206,25 @@ function speak(text) {
   }
   const request = ++playbackRequest;
   player.pause();
+  player.hidden = true;
+  const offerManualPlayback = () => {
+    if (request !== playbackRequest) return;
+    player.hidden = false;
+    notify('영어 음성이 시작되지 않았어요. 플레이어의 재생 버튼을 눌러 주세요.');
+  };
+  player.onerror = () => {
+    if (player.error) offerManualPlayback();
+  };
   player.src = 'audio/' + id + '.mp3';
-  player.play().catch(error => {
-    if (request === playbackRequest && error.name !== 'AbortError') {
-      notify('영어 음성을 재생하지 못했어요. 페이지를 다시 열고 인터넷 연결을 확인해 주세요.');
-    }
+  const playback = player.play();
+  if (playback) playback.catch(error => {
+    if (error.name !== 'AbortError') offerManualPlayback();
   });
+}
+
+function replaceContent(node,...children) {
+  node.textContent = '';
+  node.append(...children);
 }
 
 function element(tag, className, text) {
@@ -236,14 +251,14 @@ function renderPassage() {
   if (!passage) {
     const lesson = lessons[byId('lesson').value];
     byId('count').textContent = '지문 ' + lesson.count + '개 · 준비 중';
-    byId('sentences').replaceChildren();
+    replaceContent(byId('sentences'));
     return;
   }
   byId('count').textContent = progressLabel(passageIndex);
   byId('quizHeading').textContent = passage.review ? '객관식 3문제' : '지문 확인 문제';
   renderQuiz(passageIndex);
   renderWrittenReview(passage.review);
-  byId('sentences').replaceChildren(...passage.sentences.map(({sentence,words,translation,grammar}, index) => {
+  replaceContent(byId('sentences'),...passage.sentences.map(({sentence,words,translation,grammar}, index) => {
     const card = element('article','card');
     const reading = element('div','reading');
     const number = element('button','number',String(index + 1).padStart(2,'0'));
@@ -277,7 +292,7 @@ function renderPassage() {
 function renderBooks() {
   for (const id of ['book','destination']) {
     const select = byId(id);
-    select.replaceChildren(...books.map(({name},i) => new Option(name, i)));
+    replaceContent(select,...books.map(({name},i) => new Option(name, i)));
     select.value = selectedBook;
   }
   const rows = books[selectedBook].words.map((word,index) => {
@@ -307,7 +322,7 @@ function renderBooks() {
     row.append(listen,remove);
     return row;
   });
-  byId('saved').replaceChildren(...(rows.length ? rows : [element('p','hint','아직 저장한 단어가 없어요.')]));
+  replaceContent(byId('saved'),...(rows.length ? rows : [element('p','hint','아직 저장한 단어가 없어요.')]));
 }
 
 function showSection(section) {
@@ -332,7 +347,7 @@ byId('teacherTab').onclick = () => {
 };
 byId('close').onclick = () => {
   byId('selection').hidden = true;
-  lastWordButton?.focus();
+  if (lastWordButton) lastWordButton.focus();
 };
 byId('save').onclick = () => {
   if (!selectedWord) return;
@@ -389,7 +404,8 @@ function currentPassage() {
 }
 
 function record(index) {
-  return progress[index] ??= {done:[], seconds:0, attempts:[]};
+  if (progress[index] == null) progress[index] = {done:[], seconds:0, attempts:[]};
+  return progress[index];
 }
 
 function saveProgress() {
@@ -430,7 +446,7 @@ function markButton(index, sentenceNumber) {
 
 function questionsFor(index) {
   const passage = passages[index];
-  const vocabulary = passage.sentences.flatMap(({words}) => words);
+  const vocabulary = [].concat(...passage.sentences.map(({words}) => words));
   const [term,definition] = vocabulary[0];
   if (passage.review) {
     const distractors = [...new Set(vocabulary.slice(1).map(([,meaning]) => meaning))]
@@ -449,7 +465,7 @@ function questionsFor(index) {
 function renderWrittenReview(review) {
   const target = byId('writtenReview');
   target.hidden = !review;
-  target.replaceChildren();
+  replaceContent(target);
   if (!review) return;
   target.append(element('h2','','주관식 ' + review.length + '문제'));
   review.forEach(([question,answer,criterion],index) => {
@@ -489,7 +505,7 @@ function renderQuiz(index) {
   const submit = element('button','primary','채점하기');
   const result = element('div','result');
   result.setAttribute('aria-live','polite');
-  quiz.replaceChildren(...fields,submit,result);
+  replaceContent(quiz,...fields,submit,result);
   quiz.onsubmit = event => {
     event.preventDefault();
     const answers = new FormData(quiz);
@@ -503,7 +519,7 @@ function renderQuiz(index) {
       renderQuiz(index);
       byId('quiz').querySelector('input').focus();
     };
-    result.replaceChildren(element('strong','',formatScore({correct})),
+    replaceContent(result,element('strong','',formatScore({correct})),
       ...correct.map((isCorrect,number) => element('p','',skillNames[number] + ' · ' +
         (isCorrect ? '정답' : '오답 · 정답은 ' + questions[number][1]))),retry);
     fields.forEach(field => { field.disabled = true; });
@@ -526,7 +542,7 @@ function renderDashboard() {
     const entry = record(index);
     total.done += entry.done.length;
     total.seconds += entry.seconds;
-    if (entry.attempts.length) total.latest.push(entry.attempts.at(-1));
+    if (entry.attempts.length) total.latest.push(entry.attempts[entry.attempts.length - 1]);
     return total;
   },{done:0,seconds:0,latest:[]});
   const totalSentences = passages.reduce((n,passage) => n + passage.sentences.length,0);
@@ -535,23 +551,23 @@ function renderDashboard() {
     ['활동 시간',formatTime(sum.seconds)],
     ['확인 문제를 푼 지문',sum.latest.length + ' / ' + passages.length]
   ];
-  byId('metrics').replaceChildren(...metrics.map(([label,value]) => {
+  replaceContent(byId('metrics'),...metrics.map(([label,value]) => {
     const box = element('div','metric');
     box.append(element('span','hint',label),element('strong','',value));
     return box;
   }));
-  byId('skills').replaceChildren(...skillNames.map((name,index) => {
+  replaceContent(byId('skills'),...skillNames.map((name,index) => {
     const correct = sum.latest.filter(attempt => attempt.correct[index]).length;
     return element('li','',name + ' · ' + (sum.latest.length ?
       Math.round(100 * correct / sum.latest.length) + '% (' + correct + '/' + sum.latest.length + ')' : '응시 기록 없음'));
   }));
-  byId('reportRows').replaceChildren(...passages.map(({sentences},index) => {
+  replaceContent(byId('reportRows'),...passages.map(({sentences},index) => {
     const {done,seconds,attempts} = record(index);
     const row = element('tr');
     const name = element('th','',passageLabel(index));
     name.scope = 'row';
     row.append(name,...[done.length + '/' + sentences.length,formatTime(seconds),
-      formatScore(attempts[0]),formatScore(attempts.at(-1)),attempts.length + '회'].map(value => element('td','',value)));
+      formatScore(attempts[0]),formatScore(attempts[attempts.length - 1]),attempts.length + '회'].map(value => element('td','',value)));
     return row;
   }));
 }
@@ -571,7 +587,7 @@ function captureTime() {
   lastTick = now;
 }
 function touchActivity(event) {
-  if (event?.target && !byId('study').contains(event.target)) return;
+  if (event && event.target && !byId('study').contains(event.target)) return;
   captureTime();
   if (!byId('study').hidden && !document.hidden) activeUntil = lastTick + 60000;
 }
@@ -588,7 +604,7 @@ function selectLesson() {
   const {start,count} = lessons[byId('lesson').value];
   const select = byId('passage');
   select.disabled = start === undefined;
-  select.replaceChildren(...(select.disabled ? [new Option('준비 중','')] :
+  replaceContent(select,...(select.disabled ? [new Option('준비 중','')] :
     passages.slice(start,start + count).map(({title},i) => new Option((i + 1) + '번 · ' + title,start + i))));
   activePassage = currentPassage();
   activeUntil = 0;
@@ -607,6 +623,6 @@ selectLesson();
 renderBooks();
 </script>
 <script src="classroom-config.js"></script>
-<script type="module" src="classroom.js?v=teacher-report-only-1"></script>
+<script type="module" src="classroom.js?v=mobile-audio-1"></script>
 </body>
 </html>
