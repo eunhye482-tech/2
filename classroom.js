@@ -63,7 +63,7 @@ async function start() {
   const app = byId('learningApp');
   const nav = document.querySelector('nav');
   const login = byId('loginPanel');
-  const teacher = byId('teacherPanel');
+  const teacherTab = byId('teacherTab');
   const loginMessage = byId('loginMessage');
   const cloudStatus = byId('cloudStatus');
   const accountActions = byId('accountActions');
@@ -71,12 +71,14 @@ async function start() {
   const url = new URL(config.url);
   const cloudKey = 'ebs-classroom:' + url.origin;
   const studentTest = new URLSearchParams(location.search).get('student-test') === '1';
+  const teacherCacheKey = cloudKey + ':teacher-preview';
   let activeSession;
   let roster = [];
   let authVersion = 0;
 
   app.hidden = true;
   nav.hidden = true;
+  byId('reportTab').hidden = true;
   login.hidden = false;
   loginMessage.textContent = '수업 계정을 확인하는 중이에요.';
   const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
@@ -103,7 +105,7 @@ async function start() {
     progress = clone(state.progress);
     selectedBook = Math.max(0,books.findIndex(book => book.name === name));
     if (oldBooks !== JSON.stringify(books)) renderBooks();
-    if (oldDone !== JSON.stringify(progress[currentPassage()]?.done ?? [])) {
+    if (currentPassage() !== null && oldDone !== JSON.stringify(progress[currentPassage()]?.done ?? [])) {
       byId('count').textContent = progressLabel(currentPassage());
       document.querySelectorAll('#sentences .mark').forEach((button,index) => {
         const done = record(currentPassage()).done.includes(index);
@@ -189,7 +191,6 @@ async function start() {
     cloudStatus.hidden = false;
     cloudStatus.textContent = '계정 기록을 불러오는 중이에요.';
     byId('bookHint').textContent = '같은 계정으로 로그인하면 다른 기기에서 복습할 수 있어요.';
-    byId('reportHint').textContent = '내 계정의 학습 기록입니다. 활동 시간은 학습 화면에서 최근 조작이 있었던 시간을 기준으로 계산합니다.';
     window.classroomSave = () => {
       session.local = clone({books,progress,batches:session.local.batches});
       writeCache(session);
@@ -219,7 +220,7 @@ async function start() {
     if (!student) return;
     const rows = [];
     const tally = {done:0,total:0,seconds:0,attempts:[]};
-    passages.forEach(({title,sentences},index) => {
+    passages.forEach(({sentences},index) => {
       const entry = student.progress?.[index] ?? blankProgress();
       const done = Array.isArray(entry.done) ? entry.done.length : 0;
       const seconds = Number.isFinite(entry.seconds) ? entry.seconds : 0;
@@ -230,7 +231,7 @@ async function start() {
       tally.seconds += seconds;
       if (attempts.length) tally.attempts.push(attempts.at(-1));
       const row = element('tr');
-      row.append(element('th','',(index + 1) + '번 · ' + title),
+      row.append(element('th','',passageLabel(index)),
         ...[done + '/' + sentences.length,formatTime(seconds),formatScore(attempts[0]),
           formatScore(attempts.at(-1)),String(attempts.length)].map(value => element('td','',value)));
       rows.push(row);
@@ -258,7 +259,7 @@ async function start() {
     const version = authVersion;
     byId('rosterMessage').textContent = '학생 기록을 불러오는 중이에요.';
     const {data,error} = await client.rpc('classroom_report');
-    if (version !== authVersion || teacher.hidden) return;
+    if (version !== authVersion || teacherTab.hidden) return;
     if (error) {
       byId('rosterMessage').textContent = '학생 기록을 불러오지 못했어요. 새로고침해 주세요.';
       return;
@@ -279,7 +280,8 @@ async function start() {
     delete window.classroomSave;
     app.hidden = true;
     nav.hidden = true;
-    teacher.hidden = true;
+    teacherTab.hidden = true;
+    byId('teacherPanel').hidden = true;
     byId('teacherDetails').replaceChildren();
     byId('studentList').replaceChildren();
     roster = [];
@@ -301,7 +303,19 @@ async function start() {
     byId('accountName').textContent = data.display_name;
     login.hidden = true;
     if (data.role === 'teacher') {
-      teacher.hidden = false;
+      let previewState;
+      const previewKey = teacherCacheKey + ':' + session.user.id;
+      try { previewState = JSON.parse(localStorage.getItem(previewKey)); } catch {}
+      teacherTab.hidden = false;
+      showSection('study');
+      applyState(normalize(previewState));
+      window.classroomSave = () => {
+        try { localStorage.setItem(previewKey,JSON.stringify({books,progress})); } catch {}
+      };
+      byId('importDevice').hidden = true;
+      byId('bookHint').textContent = '선생님이 저장한 단어는 이 브라우저에 저장돼요.';
+      app.hidden = false;
+      nav.hidden = false;
       await loadRoster();
     } else {
       startStudent(session.user.id);
