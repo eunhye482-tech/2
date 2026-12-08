@@ -220,7 +220,8 @@ async function start() {
     if (!student) return;
     const rows = [];
     const tally = {done:0,total:0,seconds:0,attempts:[]};
-    passages.forEach(({sentences},index) => {
+    orderedPassageIds.forEach(index => {
+      const {sentences} = passages[index];
       const entry = student.progress?.[index] ?? blankProgress();
       const done = Array.isArray(entry.done) ? entry.done.length : 0;
       const seconds = Number.isFinite(entry.seconds) ? entry.seconds : 0;
