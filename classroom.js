@@ -67,6 +67,7 @@ async function start() {
   const loginMessage = byId('loginMessage');
   const cloudStatus = byId('cloudStatus');
   const accountActions = byId('accountActions');
+  const changePassword = byId('changePassword');
   const deviceState = clone({books,progress});
   const url = new URL(config.url);
   const cloudKey = 'ebs-classroom:' + url.origin;
@@ -293,6 +294,7 @@ async function start() {
     roster = [];
     login.hidden = false;
     accountActions.hidden = true;
+    changePassword.hidden = true;
     cloudStatus.hidden = true;
     if (byId('passwordDialog').open) byId('passwordDialog').close();
     loginMessage.textContent = session ? '수업 권한을 확인하는 중이에요.' : '';
@@ -309,6 +311,7 @@ async function start() {
     byId('accountName').textContent = data.display_name;
     login.hidden = true;
     if (data.role === 'teacher') {
+      changePassword.hidden = false;
       let previewState;
       const previewKey = teacherCacheKey + ':' + session.user.id;
       try { previewState = JSON.parse(localStorage.getItem(previewKey)); } catch {}
@@ -413,7 +416,8 @@ async function start() {
       cloudStatus.textContent = '로그아웃하지 못했어요. 다시 눌러 주세요.';
     }
   };
-  byId('changePassword').onclick = () => {
+  changePassword.onclick = () => {
+    if (changePassword.hidden || accountActions.hidden) return;
     byId('passwordForm').reset();
     byId('passwordMessage').textContent = '';
     byId('passwordDialog').showModal();
@@ -421,6 +425,7 @@ async function start() {
   byId('cancelPassword').onclick = () => byId('passwordDialog').close();
   byId('passwordForm').onsubmit = async event => {
     event.preventDefault();
+    if (changePassword.hidden || accountActions.hidden) return;
     const {error} = await client.auth.updateUser({password:byId('newPassword').value});
     byId('passwordMessage').textContent = error ? '비밀번호를 저장하지 못했어요.' : '비밀번호를 변경했어요.';
     if (!error) byId('passwordForm').reset();

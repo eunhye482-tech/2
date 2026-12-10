@@ -71,7 +71,7 @@ dialog::backdrop{background:#192e2970}
 <button id="studyTab" aria-pressed="true">문장 학습</button><button id="bookTab" aria-pressed="false">내 단어장</button>
 <button id="reportTab" aria-pressed="false">학습 현황</button>
 <button id="teacherTab" aria-pressed="false" hidden>우리 반 학습 현황</button>
-</nav><div id="accountActions" class="actions" hidden><span id="accountName"></span><button id="changePassword" type="button">비밀번호 변경</button><button id="logout" type="button">로그아웃</button></div></div></header>
+</nav><div id="accountActions" class="actions" hidden><span id="accountName"></span><button id="changePassword" type="button" hidden>비밀번호 변경</button><button id="logout" type="button">로그아웃</button></div></div></header>
 <section id="loginPanel" class="account-panel" hidden>
 <h1>수업 로그인</h1>
 <form id="classroomLogin" class="login-form">
@@ -655,6 +655,6 @@ renderBooks();
 </script>
 <script src="classroom-config.js"></script>
 <script src="supabase-2.49.4.js"></script>
-<script type="module" src="classroom.js?v=logout-1"></script>
+<script type="module" src="classroom.js?v=teacher-password-1"></script>
 </body>
 </html>
