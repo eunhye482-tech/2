@@ -10,9 +10,9 @@ export function readLoginId(input) {
   return /^[가-힣]{2,20}$/.test(name) ? {id:name,korean:true} : {id:id.toLowerCase(),korean:false};
 }
 const normalize = state => ({
-  books: state?.books?.length ? state.books : emptyState().books,
-  progress: state?.progress ?? {},
-  batches: state?.batches ?? []
+  books: state && state.books && state.books.length ? state.books : emptyState().books,
+  progress: (state && state.progress) || {},
+  batches: (state && state.batches) || []
 });
 
 function mergeList(base, local, remote, key) {
@@ -34,14 +34,14 @@ export function mergeState(base, local, remote) {
     const previous = base.books.find(entry => bookKey(entry) === name);
     const destination = merged.books.find(entry => bookKey(entry) === name);
     if (destination) {
-      destination.words = mergeList(previous?.words ?? [],book.words,destination.words,wordKey);
+      destination.words = mergeList((previous && previous.words) || [],book.words,destination.words,wordKey);
     } else {
       merged.books.push(clone(book));
     }
   }
   for (const [index,entry] of Object.entries(local.progress)) {
-    const previous = base.progress[index] ?? blankProgress();
-    const destination = merged.progress[index] ?? blankProgress();
+    const previous = base.progress[index] || blankProgress();
+    const destination = merged.progress[index] || blankProgress();
     merged.progress[index] = {
       done: mergeList(previous.done,entry.done,destination.done,Number).sort((a,b) => a-b),
       seconds: destination.seconds + Math.max(0,entry.seconds - previous.seconds),
@@ -52,8 +52,8 @@ export function mergeState(base, local, remote) {
   return merged;
 }
 
-const config = globalThis.classroomConfig;
-if (config?.url && config?.publishableKey) {
+const config = typeof window !== 'undefined' && window.classroomConfig;
+if (config && config.url && config.publishableKey) {
   start().catch(() => {
     byId('loginMessage').textContent = '로그인 서버에 연결하지 못했어요. 잠시 뒤 페이지를 다시 열어 주세요.';
   });
@@ -81,7 +81,7 @@ async function start() {
   byId('reportTab').hidden = true;
   login.hidden = false;
   loginMessage.textContent = '수업 계정을 확인하는 중이에요.';
-  const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+  const {createClient} = window.supabase;
   const client = createClient(url.origin,config.publishableKey,studentTest ? {
     auth:{persistSession:false,detectSessionInUrl:false,storageKey:'ebs-student-login-test'}
   } : undefined);
@@ -98,14 +98,18 @@ async function start() {
   }
 
   function applyState(state) {
-    const name = books[selectedBook]?.name;
+    const currentBook = books[selectedBook];
+    const name = currentBook && currentBook.name;
     const oldBooks = JSON.stringify(books);
-    const oldDone = JSON.stringify(progress[currentPassage()]?.done ?? []);
+    const passage = currentPassage();
+    const previous = progress[passage];
+    const oldDone = JSON.stringify((previous && previous.done) || []);
     books = clone(state.books);
     progress = clone(state.progress);
     selectedBook = Math.max(0,books.findIndex(book => book.name === name));
     if (oldBooks !== JSON.stringify(books)) renderBooks();
-    if (currentPassage() !== null && oldDone !== JSON.stringify(progress[currentPassage()]?.done ?? [])) {
+    const current = progress[passage];
+    if (passage !== null && oldDone !== JSON.stringify((current && current.done) || [])) {
       byId('count').textContent = progressLabel(currentPassage());
       document.querySelectorAll('#sentences .mark').forEach((button,index) => {
         const done = record(currentPassage()).done.includes(index);
@@ -120,7 +124,7 @@ async function start() {
     const {data,error} = await client.from('classroom_learning').select('revision,state')
       .eq('user_id',session.id).maybeSingle();
     if (error) throw error;
-    return {revision:data?.revision ?? 0,state:normalize(data?.state)};
+    return {revision:(data && data.revision) || 0,state:normalize(data && data.state)};
   }
 
   function queueSync(session) {
@@ -222,11 +226,11 @@ async function start() {
     const tally = {done:0,total:0,seconds:0,attempts:[]};
     orderedPassageIds.forEach(index => {
       const {sentences} = passages[index];
-      const entry = student.progress?.[index] ?? blankProgress();
+      const entry = (student.progress && student.progress[index]) || blankProgress();
       const done = Array.isArray(entry.done) ? entry.done.length : 0;
       const seconds = Number.isFinite(entry.seconds) ? entry.seconds : 0;
       const attempts = Array.isArray(entry.attempts) ? entry.attempts.filter(attempt =>
-        Array.isArray(attempt?.correct) && attempt.correct.length === skillNames.length) : [];
+        attempt && Array.isArray(attempt.correct) && attempt.correct.length === skillNames.length) : [];
       tally.done += done;
       tally.total += sentences.length;
       tally.seconds += seconds;
@@ -266,7 +270,7 @@ async function start() {
       return;
     }
     const selected = byId('studentList').value;
-    roster = data ?? [];
+    roster = data || [];
     replaceContent(byId('studentList'),...roster.map(({display_name},index) => new Option(display_name,index)));
     if (roster[Number(selected)]) byId('studentList').value = selected;
     byId('rosterMessage').textContent = roster.length ? '반 학생 ' + roster.length + '명' : '이 반에 등록된 학생이 없어요.';
@@ -275,8 +279,8 @@ async function start() {
 
   async function showAccount(session) {
     const version = ++authVersion;
-    if (activeSession?.id && activeSession.id === session?.user.id) return;
-    if (activeSession?.timer) clearTimeout(activeSession.timer);
+    if (activeSession && session && activeSession.id === session.user.id) return;
+    if (activeSession && activeSession.timer) clearTimeout(activeSession.timer);
     activeSession = null;
     delete window.classroomSave;
     app.hidden = true;
@@ -327,6 +331,7 @@ async function start() {
   let composingName = false;
   loginId.addEventListener('compositionstart',() => { composingName = true; });
   loginId.addEventListener('compositionend',() => { composingName = false; });
+  loginId.addEventListener('blur',() => { composingName = false; });
   loginId.addEventListener('keydown',event => {
     if (event.key === 'Enter' && (composingName || event.isComposing || event.keyCode === 229)) {
       event.preventDefault();
@@ -334,7 +339,6 @@ async function start() {
   });
   byId('classroomLogin').onsubmit = async event => {
     event.preventDefault();
-    if (composingName) return;
     const submit = event.currentTarget.querySelector('button');
     const {id:username,korean} = readLoginId(loginId.value);
     const password = byId('loginPassword').value;
