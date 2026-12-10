@@ -71,6 +71,7 @@ async function start() {
   const url = new URL(config.url);
   const cloudKey = 'ebs-classroom:' + url.origin;
   const studentTest = new URLSearchParams(location.search).get('student-test') === '1';
+  const authStorageKey = studentTest ? 'ebs-student-login-test' : 'sb-' + url.hostname.split('.')[0] + '-auth-token';
   const teacherCacheKey = cloudKey + ':teacher-preview';
   let activeSession;
   let roster = [];
@@ -82,9 +83,9 @@ async function start() {
   login.hidden = false;
   loginMessage.textContent = '수업 계정을 확인하는 중이에요.';
   const {createClient} = window.supabase;
-  const client = createClient(url.origin,config.publishableKey,studentTest ? {
-    auth:{persistSession:false,detectSessionInUrl:false,storageKey:'ebs-student-login-test'}
-  } : undefined);
+  const client = createClient(url.origin,config.publishableKey,{
+    auth:{persistSession:!studentTest,detectSessionInUrl:!studentTest,storageKey:authStorageKey}
+  });
   if (studentTest) {
     login.querySelector('h1').textContent = '학생 로그인 확인';
   }
@@ -375,16 +376,42 @@ async function start() {
     }
   };
 
-  byId('logout').onclick = async () => {
-    captureTime();
-    if (activeSession) await sync(activeSession);
-    const {error} = await client.auth.signOut({scope:'local'});
-    if (error) {
+  function withDeadline(operation,milliseconds) {
+    let timer;
+    const deadline = new Promise(resolve => { timer = setTimeout(() => resolve(null),milliseconds); });
+    return Promise.race([operation,deadline]).finally(() => clearTimeout(timer));
+  }
+
+  const logout = byId('logout');
+  logout.onclick = async () => {
+    if (logout.disabled) return;
+    logout.disabled = true;
+    cloudStatus.hidden = false;
+    cloudStatus.textContent = '로그아웃 중이에요.';
+    try {
+      captureTime();
+      if (activeSession) await withDeadline(sync(activeSession),1500);
+      const result = await withDeadline(client.auth.signOut({scope:'local'}),4000);
+      if (result && !result.error) {
+        await showAccount(null);
+        return;
+      }
+    } catch {
+      // The server or this browser may interrupt the request.
+    } finally {
+      logout.disabled = false;
+    }
+    try {
+      if (!studentTest) {
+        localStorage.removeItem(authStorageKey);
+        localStorage.removeItem(authStorageKey + '-code-verifier');
+      }
+      await showAccount(null);
+      location.reload();
+    } catch {
       cloudStatus.hidden = false;
       cloudStatus.textContent = '로그아웃하지 못했어요. 다시 눌러 주세요.';
-      return;
     }
-    await showAccount(null);
   };
   byId('changePassword').onclick = () => {
     byId('passwordForm').reset();
