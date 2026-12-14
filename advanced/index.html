@@ -110,7 +110,7 @@ const passages = [{"title":"확률과 범주","sentences":[{"sentence":"In the p
 const byId = id => document.getElementById(id);
 const guestMode = new URLSearchParams(location.search).get('mode') === 'guest';
 const temporaryStorage = new Map();
-const readingStorage = guestMode ? {getItem:key => temporaryStorage.get(key),setItem:(key,value) => temporaryStorage.set(key,value)} : localStorage;
+const readingStorage = guestMode ? {getItem:key => temporaryStorage.has(key) ? temporaryStorage.get(key) : null,setItem:(key,value) => temporaryStorage.set(key,value)} : localStorage;
 const storageKey = 'midterm-advanced-vocabulary-v1';
 let books = [{name:'기본 단어장', words:[]}];
 let selectedBook = 0;
